@@ -12,7 +12,6 @@
       --text-sub: #94a3b8;
       --accent: #2563eb;
       --accent-hover: #1d4ed8;
-      --danger: #ef4444;
     }
 
     body {
@@ -84,44 +83,17 @@
       color: var(--text-sub);
       min-height: 20px;
     }
-
-    .instructions {
-      text-align: left;
-      margin-top: 1.5rem;
-      font-size: 0.85rem;
-      color: var(--text-sub);
-      border-top: 1px solid rgba(255, 255, 255, 0.1);
-      padding-top: 1rem;
-    }
-
-    .instructions ul {
-      padding-left: 1.2rem;
-      margin: 0.5rem 0 0 0;
-    }
-
-    .instructions li {
-      margin-bottom: 0.4rem;
-    }
   </style>
 </head>
 <body>
 
   <div class="container">
     <h1>Live Caption Overlay</h1>
-    <p>Launch an always-on-top floating window that turns speech into live closed captions over all desktop apps.</p>
+    <p>Launch an always-on-top floating window that displays speech in real-time captions.</p>
 
     <button id="launchBtn" class="btn">Launch Floating Captions</button>
 
     <div id="statusBox" class="status-box">Ready to start.</div>
-
-    <div class="instructions">
-      <strong>Requirements & Usage:</strong>
-      <ul>
-        <li>Must use <strong>Google Chrome</strong> or <strong>Microsoft Edge</strong>.</li>
-        <li>Grant microphone permissions when prompted.</li>
-        <li>Keep this browser tab open while using the overlay.</li>
-      </ul>
-    </div>
   </div>
 
   <script>
@@ -132,7 +104,6 @@
     let pipWindow = null;
     let isPipActive = false;
 
-    // Check system compatibility on load
     window.addEventListener('DOMContentLoaded', () => {
       const hasPiP = 'documentPictureInPicture' in window;
       const hasSpeech = 'SpeechRecognition' in window || 'webkitSpeechRecognition' in window;
@@ -154,10 +125,10 @@
         statusBox.style.color = '#94a3b8';
         statusBox.textContent = 'Opening floating window...';
 
-        // 1. Create Document Picture-in-Picture window
+        // 1. Create Picture-in-Picture window
         pipWindow = await documentPictureInPicture.requestWindow({
-          width: 650,
-          height: 140,
+          width: 700,
+          height: 120,
         });
 
         isPipActive = true;
@@ -174,27 +145,27 @@
         pipDoc.body.style.height = '100vh';
         pipDoc.body.style.overflow = 'hidden';
 
+        // Caption Box with larger font and 2-line height limit
         const captionBox = pipDoc.createElement('div');
         captionBox.style.cssText = `
           width: 100%;
-          height: 100%;
-          padding: 16px 20px;
+          max-height: 2.6em; /* Limits container strictly to 2 lines */
+          padding: 0 20px;
           box-sizing: border-box;
           font-family: system-ui, -apple-system, sans-serif;
-          font-size: 22px;
-          font-weight: 600;
-          line-height: 1.4;
+          font-size: 32px; /* Larger font size */
+          font-weight: 700;
+          line-height: 1.3;
           text-align: center;
-          display: flex;
-          align-items: center;
-          justify-content: center;
           color: #facc15;
           text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
+          overflow: hidden;
+          word-wrap: break-word;
         `;
-        captionBox.textContent = 'Listening for speech...';
+        captionBox.textContent = 'Listening...';
         pipDoc.body.appendChild(captionBox);
 
-        // 3. Initialize Speech Recognition Engine
+        // 3. Speech Recognition Engine
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         recognition = new SpeechRecognition();
         recognition.continuous = true;
@@ -208,6 +179,8 @@
           }
           if (transcript.trim()) {
             captionBox.textContent = transcript;
+            // Scroll to the bottom so only the latest two lines show
+            captionBox.scrollTop = captionBox.scrollHeight;
           }
         };
 
@@ -218,18 +191,14 @@
           }
         };
 
-        // Auto-restart recognition if browser stops listening
         recognition.onend = () => {
           if (isPipActive && pipWindow && !pipWindow.closed) {
             try {
               recognition.start();
-            } catch (e) {
-              // Engine already restarting
-            }
+            } catch (e) {}
           }
         };
 
-        // Handle overlay closed by user
         pipWindow.addEventListener('pagehide', () => {
           isPipActive = false;
           if (recognition) {
